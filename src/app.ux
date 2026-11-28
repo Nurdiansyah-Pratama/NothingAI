@@ -1,0 +1,10 @@
+<script>
+export default {
+  onCreate() {
+    console.info('NothingAI created')
+  },
+  onDestroy() {
+    console.info('NothingAI destroyed')
+  }
+}
+</script>

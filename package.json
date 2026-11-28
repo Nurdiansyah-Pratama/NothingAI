@@ -1,0 +1,16 @@
+{
+  "name": "NothingAI",
+  "version": "1.4.0",
+  "description": "Nothing OS Style GPT AI Chat QuickApp for Xiaomi Watch S4 (Xiaomi Vela)",
+  "engines": {
+    "node": ">=14"
+  },
+  "scripts": {
+    "gen-config": "node scripts/gen-config.js",
+    "build": "node scripts/gen-config.js && aiot build",
+    "release": "node scripts/gen-config.js && aiot release"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "^2.0.5"
+  }
+}

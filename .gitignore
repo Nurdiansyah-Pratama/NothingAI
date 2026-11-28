@@ -1,0 +1,17 @@
+# Local env & generated config (JANGAN di-commit!)
+.env
+.env.*
+!.env.example
+src/config.js
+
+# Dependencies & build outputs
+node_modules/
+build/
+dist/
+*.rpk
+.temp_*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

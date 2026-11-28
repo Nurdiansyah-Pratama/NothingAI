@@ -1,0 +1,1071 @@
+<template>
+  <div class="root">
+    <!-- ==================== VIEW 1: CHAT / HOME ==================== -->
+    <div class="view" if="{{ mode === 'chat' }}">
+      <!-- Header -->
+      <div class="header">
+        <div class="brand-row">
+          <div class="red-dot"></div>
+          <text class="brand-txt">NOTHING AI</text>
+        </div>
+        <div class="badge" onclick="onTestNet">
+          <text class="badge-txt">{{ statusBadge }}</text>
+        </div>
+      </div>
+
+      <!-- Scrollable Conversation Box -->
+      <scroll class="chat-scroll" scroll-y="true" bounces="true">
+        <div class="chat-inner">
+          <text class="q-label" if="{{ lastQuestion }}">ANDA:</text>
+          <text class="q-text" if="{{ lastQuestion }}">{{ lastQuestion }}</text>
+          <text class="a-label">AI:</text>
+          <text class="a-text">{{ answerText }}</text>
+        </div>
+      </scroll>
+
+      <!-- Main Action Buttons: KETIK | PROMPT -->
+      <div class="action-row">
+        <div class="btn-primary" onclick="openKeyboard">
+          <text class="btn-primary-txt">KETIK</text>
+        </div>
+        <div class="btn-secondary" onclick="openPrompts">
+          <text class="btn-secondary-txt">PROMPT</text>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Test / Clear Row -->
+      <div class="sub-row">
+        <div class="btn-mini" onclick="onTestNet">
+          <text class="btn-mini-txt">TES NET</text>
+        </div>
+        <div class="btn-mini" onclick="onClearChat">
+          <text class="btn-mini-txt">HAPUS</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 2: QUICK PROMPTS ==================== -->
+    <div class="view" if="{{ mode === 'prompts' }}">
+      <div class="header-compact">
+        <text class="title-txt">PILIH PROMPT</text>
+      </div>
+
+      <scroll class="prompt-scroll" scroll-y="true" bounces="true">
+        <div class="prompt-list">
+          <div class="prompt-card" for="{{ prompts }}" onclick="sendPreset($item.prompt, $item.title)">
+            <text class="prompt-title">{{ $item.title }}</text>
+            <text class="prompt-sub">{{ $item.sub }}</text>
+          </div>
+        </div>
+      </scroll>
+
+      <div class="bottom-bar-single">
+        <div class="btn-back" onclick="backToChat">
+          <text class="btn-back-txt">KEMBALI</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3: FULL TEXT PREVIEW & EDIT ==================== -->
+    <div class="view" if="{{ mode === 'preview' }}">
+      <div class="header-compact">
+        <text class="title-txt">CEK TEKS ({{ charCount }})</text>
+      </div>
+
+      <scroll class="preview-scroll" scroll-y="true" bounces="true">
+        <div class="preview-inner">
+          <text class="preview-txt">{{ inputText ? inputText : '(Belum ada teks)' }}</text>
+        </div>
+      </scroll>
+
+      <div class="action-row">
+        <div class="btn-blue" onclick="submitInput">
+          <text class="btn-blue-txt">KIRIM</text>
+        </div>
+        <div class="btn-secondary" onclick="resumeKeyboard">
+          <text class="btn-secondary-txt">LANJUT</text>
+        </div>
+      </div>
+
+      <div class="sub-row">
+        <div class="btn-mini" onclick="delLastWord">
+          <text class="btn-mini-txt">-1 KATA</text>
+        </div>
+        <div class="btn-mini" onclick="clearDraft">
+          <text class="btn-mini-txt">HAPUS</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 4: WEAR OS GBOARD (WIDE 2-LINE INPUT) ==================== -->
+    <div class="kb-view" if="{{ mode === 'keyboard' }}">
+      <!-- Top Compact Action Bar (y=24..60, w=190): X | count | Blue OK -->
+      <div class="wos-top-ctrl">
+        <div class="wos-close" onclick="backToChat">
+          <text class="wos-close-txt">×</text>
+        </div>
+        <div class="wos-count-pill" onclick="openPreview">
+          <text class="wos-count-txt">{{ charCount > 0 ? charCount + ' · LIHAT' : 'KETIK' }}</text>
+        </div>
+        <div class="wos-send-top" onclick="submitInput">
+          <text class="wos-send-txt">OK</text>
+        </div>
+      </div>
+
+      <!-- Wide 2-Line Input Box (y=66..126, w=304px! Tap to open full scroll preview) -->
+      <div class="wos-input-box" onclick="openPreview">
+        <text class="wos-input-txt">{{ displayInput }}</text>
+      </div>
+
+      <!-- 3 Wide Predictive Chips (y=132..166, w=344) -->
+      <div class="wos-chips">
+        <div class="wos-chip" for="{{ activeChips }}" onclick="applySuggestion($item)">
+          <text class="wos-chip-txt">{{ $item }}</text>
+        </div>
+      </div>
+
+      <!-- QWERTY PAGE (Safe >= 53px left/right inset so q, a, z NEVER hit back gesture!) -->
+      <div class="wos-keys" if="{{ !symMode }}">
+        <!-- Row 1: q w e r t y u i o p (10 x 35px + 9 x 1px = 359px, x=53..412) -->
+        <div class="wos-row wos-r1">
+          <div class="wkey" onclick="addLetter('q')"><text class="wtxt">{{ isUpper ? 'Q' : 'q' }}</text></div>
+          <div class="wkey" onclick="addLetter('w')"><text class="wtxt">{{ isUpper ? 'W' : 'w' }}</text></div>
+          <div class="wkey" onclick="addLetter('e')"><text class="wtxt">{{ isUpper ? 'E' : 'e' }}</text></div>
+          <div class="wkey" onclick="addLetter('r')"><text class="wtxt">{{ isUpper ? 'R' : 'r' }}</text></div>
+          <div class="wkey" onclick="addLetter('t')"><text class="wtxt">{{ isUpper ? 'T' : 't' }}</text></div>
+          <div class="wkey" onclick="addLetter('y')"><text class="wtxt">{{ isUpper ? 'Y' : 'y' }}</text></div>
+          <div class="wkey" onclick="addLetter('u')"><text class="wtxt">{{ isUpper ? 'U' : 'u' }}</text></div>
+          <div class="wkey" onclick="addLetter('i')"><text class="wtxt">{{ isUpper ? 'I' : 'i' }}</text></div>
+          <div class="wkey" onclick="addLetter('o')"><text class="wtxt">{{ isUpper ? 'O' : 'o' }}</text></div>
+          <div class="wkey" onclick="addLetter('p')"><text class="wtxt">{{ isUpper ? 'P' : 'p' }}</text></div>
+        </div>
+
+        <!-- Row 2: a s d f g h j k l (9 x 38px + 8 x 2px = 358px, x=54..412) -->
+        <div class="wos-row wos-r2">
+          <div class="wkey2" onclick="addLetter('a')"><text class="wtxt">{{ isUpper ? 'A' : 'a' }}</text></div>
+          <div class="wkey2" onclick="addLetter('s')"><text class="wtxt">{{ isUpper ? 'S' : 's' }}</text></div>
+          <div class="wkey2" onclick="addLetter('d')"><text class="wtxt">{{ isUpper ? 'D' : 'd' }}</text></div>
+          <div class="wkey2" onclick="addLetter('f')"><text class="wtxt">{{ isUpper ? 'F' : 'f' }}</text></div>
+          <div class="wkey2" onclick="addLetter('g')"><text class="wtxt">{{ isUpper ? 'G' : 'g' }}</text></div>
+          <div class="wkey2" onclick="addLetter('h')"><text class="wtxt">{{ isUpper ? 'H' : 'h' }}</text></div>
+          <div class="wkey2" onclick="addLetter('j')"><text class="wtxt">{{ isUpper ? 'J' : 'j' }}</text></div>
+          <div class="wkey2" onclick="addLetter('k')"><text class="wtxt">{{ isUpper ? 'K' : 'k' }}</text></div>
+          <div class="wkey2" onclick="addLetter('l')"><text class="wtxt">{{ isUpper ? 'L' : 'l' }}</text></div>
+        </div>
+
+        <!-- Row 3: z x c v b n m + DEL (7 x 38px + 50px + 7 x 2px = 330px, x=68..398) -->
+        <div class="wos-row wos-r3">
+          <div class="wkey3" onclick="addLetter('z')"><text class="wtxt">{{ isUpper ? 'Z' : 'z' }}</text></div>
+          <div class="wkey3" onclick="addLetter('x')"><text class="wtxt">{{ isUpper ? 'X' : 'x' }}</text></div>
+          <div class="wkey3" onclick="addLetter('c')"><text class="wtxt">{{ isUpper ? 'C' : 'c' }}</text></div>
+          <div class="wkey3" onclick="addLetter('v')"><text class="wtxt">{{ isUpper ? 'V' : 'v' }}</text></div>
+          <div class="wkey3" onclick="addLetter('b')"><text class="wtxt">{{ isUpper ? 'B' : 'b' }}</text></div>
+          <div class="wkey3" onclick="addLetter('n')"><text class="wtxt">{{ isUpper ? 'N' : 'n' }}</text></div>
+          <div class="wkey3" onclick="addLetter('m')"><text class="wtxt">{{ isUpper ? 'M' : 'm' }}</text></div>
+          <div class="wdel" onclick="delChar"><text class="wfn-txt">DEL</text></div>
+        </div>
+      </div>
+
+      <!-- NUMBERS & SYMBOLS PAGE -->
+      <div class="wos-keys" if="{{ symMode }}">
+        <div class="wos-row wos-r1">
+          <div class="wkey" onclick="addRaw('1')"><text class="wtxt">1</text></div>
+          <div class="wkey" onclick="addRaw('2')"><text class="wtxt">2</text></div>
+          <div class="wkey" onclick="addRaw('3')"><text class="wtxt">3</text></div>
+          <div class="wkey" onclick="addRaw('4')"><text class="wtxt">4</text></div>
+          <div class="wkey" onclick="addRaw('5')"><text class="wtxt">5</text></div>
+          <div class="wkey" onclick="addRaw('6')"><text class="wtxt">6</text></div>
+          <div class="wkey" onclick="addRaw('7')"><text class="wtxt">7</text></div>
+          <div class="wkey" onclick="addRaw('8')"><text class="wtxt">8</text></div>
+          <div class="wkey" onclick="addRaw('9')"><text class="wtxt">9</text></div>
+          <div class="wkey" onclick="addRaw('0')"><text class="wtxt">0</text></div>
+        </div>
+
+        <div class="wos-row wos-r2">
+          <div class="wkey2" onclick="addRaw('@')"><text class="wtxt">@</text></div>
+          <div class="wkey2" onclick="addRaw('#')"><text class="wtxt">#</text></div>
+          <div class="wkey2" onclick="addRaw('$')"><text class="wtxt">$</text></div>
+          <div class="wkey2" onclick="addRaw('%')"><text class="wtxt">%</text></div>
+          <div class="wkey2" onclick="addRaw('-')"><text class="wtxt">-</text></div>
+          <div class="wkey2" onclick="addRaw('+')"><text class="wtxt">+</text></div>
+          <div class="wkey2" onclick="addRaw('(')"><text class="wtxt">(</text></div>
+          <div class="wkey2" onclick="addRaw(')')"><text class="wtxt">)</text></div>
+          <div class="wkey2" onclick="addRaw('/')"><text class="wtxt">/</text></div>
+        </div>
+
+        <div class="wos-row wos-r3">
+          <div class="wkey3" onclick="addRaw('?')"><text class="wtxt">?</text></div>
+          <div class="wkey3" onclick="addRaw('.')"><text class="wtxt">.</text></div>
+          <div class="wkey3" onclick="addRaw(',')"><text class="wtxt">,</text></div>
+          <div class="wkey3" onclick="addRaw('!')"><text class="wtxt">!</text></div>
+          <div class="wkey3" onclick="addRaw(':')"><text class="wtxt">:</text></div>
+          <div class="wkey3" onclick="addRaw('=')"><text class="wtxt">=</text></div>
+          <div class="wkey3" onclick="addRaw('*')"><text class="wtxt">*</text></div>
+          <div class="wdel" onclick="delChar"><text class="wfn-txt">DEL</text></div>
+        </div>
+      </div>
+
+      <!-- Row 4 (y=354..404, w=290): ?123(66) | BIG spasi(146) | Aa(66) -->
+      <div class="wos-bottom-row">
+        <div class="wos-sym-btn" onclick="toggleSym">
+          <text class="wos-sym-txt">{{ symMode ? 'ABC' : '?123' }}</text>
+        </div>
+        <div class="wos-space" onclick="addSpace">
+          <text class="wos-space-txt">spasi</text>
+        </div>
+        <div class="{{ isUpper ? 'wos-shift-on' : 'wos-shift-off' }}" onclick="toggleShift">
+          <text class="{{ isUpper ? 'wos-shift-on-txt' : 'wos-sym-txt' }}">{{ isUpper ? 'AA' : 'Aa' }}</text>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import fetch from '@system.fetch'
+import vibrator from '@system.vibrator'
+import { AI_BASE_URL, AI_SYSTEM_PROMPT } from '../../config'
+
+const ID_DICT = [
+  'apa', 'artinya', 'bagaimana', 'bantu', 'berapa', 'bikin', 'buatkan',
+  'cara', 'ceritakan', 'coba', 'cuaca', 'dari', 'dimana', 'gimana',
+  'halo', 'hari', 'hitung', 'ide', 'indonesia', 'inggris', 'itu',
+  'jelaskan', 'kapan', 'kasih', 'kenapa', 'kerja', 'makan', 'motivasi',
+  'ringkas', 'siapa', 'singkat', 'tanya', 'tebak', 'terjemahkan', 'tips',
+  'tolong', 'untuk', 'waktu', 'yang'
+]
+
+export default {
+  private: {
+    mode: 'chat',
+    symMode: false,
+    isUpper: true,
+    statusBadge: 'SIAP',
+    inputText: '',
+    charCount: 0,
+    displayInput: 'Ketik pertanyaan di sini...|',
+    lastQuestion: '',
+    answerText: 'Tekan KETIK untuk menulis (kolom teks sekarang lebar 2 baris & bisa di-tap untuk baca penuh!), atau PROMPT untuk tanya cepat.',
+    isLoading: false,
+    activeChips: ['Jelaskan', 'Buatkan', 'Apa itu'],
+    prompts: [
+      { title: 'Halo AI (Tes)', sub: 'Perkenalan singkat AI', prompt: 'Halo, perkenalkan dirimu secara singkat' },
+      { title: 'Fakta Unik', sub: '1 fakta menarik hari ini', prompt: 'Berikan 1 fakta unik sains yang menarik' },
+      { title: 'Motivasi', sub: 'Kutipan semangat', prompt: 'Berikan 1 kalimat motivasi singkat hari ini' },
+      { title: 'Ide Makan', sub: 'Rekomendasi menu', prompt: 'Rekomendasikan 3 menu makan enak di Indonesia' },
+      { title: 'Tebak-tebakan', sub: 'Humor singkat', prompt: 'Berikan 1 tebak-tebakan lucu singkat beserta jawabannya' },
+      { title: 'Tips Fokus', sub: 'Produktivitas harian', prompt: 'Berikan 2 tips singkat agar tetap fokus kerja' },
+      { title: 'Frasa Inggris', sub: 'Belajar 1 kalimat', prompt: 'Ajarkan 1 frasa bahasa Inggris sehari-hari dan artinya' },
+      { title: 'Info Teknologi', sub: 'Tren AI singkat', prompt: 'Sebutkan 1 perkembangan AI menarik saat ini' }
+    ]
+  },
+
+  onBackPress() {
+    if (this.mode === 'preview') {
+      this.mode = 'keyboard'
+      return true
+    }
+    if (this.mode !== 'chat') {
+      this.mode = 'chat'
+      return true
+    }
+    return false
+  },
+
+  tapHaptic() {
+    try {
+      vibrator.vibrate({ mode: 'short' })
+    } catch (e) {}
+  },
+
+  updatePredictions() {
+    if (!this.inputText || this.inputText.trim() === '') {
+      this.activeChips = ['Jelaskan', 'Buatkan', 'Apa itu']
+      return
+    }
+    const endsWithSpace = this.inputText.slice(-1) === ' '
+    if (endsWithSpace) {
+      this.activeChips = ['yang', 'itu', 'cara']
+      return
+    }
+    const parts = this.inputText.split(' ')
+    const cur = parts[parts.length - 1].toLowerCase()
+    const matches = []
+    for (let i = 0; i < ID_DICT.length; i++) {
+      if (ID_DICT[i].indexOf(cur) === 0 && ID_DICT[i] !== cur) {
+        matches.push(ID_DICT[i])
+        if (matches.length >= 3) break
+      }
+    }
+    if (matches.length === 0) {
+      this.activeChips = ['?', '.', 'yang']
+    } else if (matches.length === 1) {
+      this.activeChips = [matches[0], '?', '.']
+    } else if (matches.length === 2) {
+      this.activeChips = [matches[0], matches[1], '?']
+    } else {
+      this.activeChips = matches
+    }
+  },
+
+  refreshInputView() {
+    this.charCount = this.inputText.length
+    if (!this.inputText) {
+      this.displayInput = 'Ketik pertanyaan di sini...|'
+      this.isUpper = true
+    } else if (this.inputText.length <= 50) {
+      // Full 2-line display — fits ~50 chars comfortably without cutting off!
+      this.displayInput = this.inputText + '|'
+    } else {
+      // Auto-scroll tail window so latest words ALWAYS stay visible!
+      this.displayInput = '...' + this.inputText.slice(-46) + '|'
+    }
+    this.updatePredictions()
+  },
+
+  openKeyboard() {
+    this.tapHaptic()
+    this.symMode = false
+    this.refreshInputView()
+    this.mode = 'keyboard'
+  },
+
+  openPreview() {
+    this.tapHaptic()
+    this.mode = 'preview'
+  },
+
+  resumeKeyboard() {
+    this.tapHaptic()
+    this.refreshInputView()
+    this.mode = 'keyboard'
+  },
+
+  delLastWord() {
+    this.tapHaptic()
+    const trimmed = this.inputText.replace(/\s+$/, '')
+    const idx = trimmed.lastIndexOf(' ')
+    if (idx === -1) {
+      this.inputText = ''
+    } else {
+      this.inputText = trimmed.slice(0, idx + 1)
+    }
+    this.refreshInputView()
+  },
+
+  clearDraft() {
+    this.tapHaptic()
+    this.inputText = ''
+    this.refreshInputView()
+  },
+
+  openPrompts() {
+    this.tapHaptic()
+    this.mode = 'prompts'
+  },
+
+  backToChat() {
+    this.tapHaptic()
+    this.mode = 'chat'
+  },
+
+  onClearChat() {
+    this.tapHaptic()
+    this.lastQuestion = ''
+    this.inputText = ''
+    this.statusBadge = 'SIAP'
+    this.answerText = 'Riwayat dibersihkan. Tekan KETIK atau PROMPT untuk mulai.'
+    this.refreshInputView()
+  },
+
+  toggleShift() {
+    this.tapHaptic()
+    this.isUpper = !this.isUpper
+  },
+
+  toggleSym() {
+    this.tapHaptic()
+    this.symMode = !this.symMode
+  },
+
+  addLetter(ch) {
+    this.tapHaptic()
+    if (this.inputText.length >= 200) return
+    const out = this.isUpper ? ch.toUpperCase() : ch
+    this.inputText = this.inputText + out
+    if (this.isUpper) {
+      this.isUpper = false
+    }
+    this.refreshInputView()
+  },
+
+  addRaw(ch) {
+    this.tapHaptic()
+    if (this.inputText.length >= 200) return
+    this.inputText = this.inputText + ch
+    if (ch === '.' || ch === '?' || ch === '!') {
+      this.isUpper = true
+    }
+    this.refreshInputView()
+  },
+
+  addSpace() {
+    this.tapHaptic()
+    if (this.inputText.length === 0 || this.inputText.length >= 200) return
+    if (this.inputText.slice(-1) === ' ') return
+    this.inputText = this.inputText + ' '
+    this.refreshInputView()
+  },
+
+  applySuggestion(word) {
+    this.tapHaptic()
+    if (word === '?' || word === '.') {
+      this.addRaw(word)
+      return
+    }
+    if (!this.inputText || this.inputText.slice(-1) === ' ') {
+      this.inputText = this.inputText + word + ' '
+    } else {
+      const idx = this.inputText.lastIndexOf(' ')
+      const prefix = idx === -1 ? '' : this.inputText.slice(0, idx + 1)
+      const capWord = idx === -1 ? (word.charAt(0).toUpperCase() + word.slice(1)) : word
+      this.inputText = prefix + capWord + ' '
+    }
+    this.isUpper = false
+    this.refreshInputView()
+  },
+
+  delChar() {
+    this.tapHaptic()
+    if (this.inputText.length > 0) {
+      this.inputText = this.inputText.slice(0, -1)
+    }
+    this.refreshInputView()
+  },
+
+  submitInput() {
+    this.tapHaptic()
+    const q = this.inputText.trim()
+    if (!q) {
+      this.backToChat()
+      return
+    }
+    this.inputText = ''
+    this.refreshInputView()
+    this.mode = 'chat'
+    this.askAI(q)
+  },
+
+  sendPreset(prompt, title) {
+    this.tapHaptic()
+    this.mode = 'chat'
+    this.askAI(prompt, title)
+  },
+
+  onTestNet() {
+    if (this.isLoading) return
+    this.tapHaptic()
+    this.isLoading = true
+    this.statusBadge = 'PING...'
+    this.lastQuestion = 'Tes Koneksi Internet Watch S4'
+    this.answerText = 'Menguji @system.fetch ke server...'
+    const self = this
+    fetch.fetch({
+      url: AI_BASE_URL + 'Jawab%20hanya%20kata%20ONLINE',
+      method: 'GET',
+      responseType: 'text',
+      success: function(res) {
+        self.isLoading = false
+        self.statusBadge = 'OK ' + res.code
+        const body = res.data ? String(res.data).trim() : ''
+        self.answerText = 'Koneksi BERHASIL! (HTTP ' + res.code + ')\nRespon: ' + (body.slice(0, 120) || 'OK')
+      },
+      fail: function(data, code) {
+        self.isLoading = false
+        self.statusBadge = 'ERR ' + code
+        self.answerText = 'Gagal akses internet dari jam (kode: ' + code + ').\nInfo: ' + String(data || 'tidak ada jalur internet') + '\nPastikan jam terhubung ke HP.'
+      }
+    })
+  },
+
+  askAI(prompt, displayLabel) {
+    if (this.isLoading) return
+    this.isLoading = true
+    this.statusBadge = 'MIKIR...'
+    this.lastQuestion = displayLabel || prompt
+    this.answerText = 'Menghubungi AI, mohon tunggu...'
+
+    const fullPrompt = AI_SYSTEM_PROMPT + prompt
+    const url = AI_BASE_URL + encodeURIComponent(fullPrompt)
+    const self = this
+
+    fetch.fetch({
+      url: url,
+      method: 'GET',
+      responseType: 'text',
+      success: function(res) {
+        self.isLoading = false
+        if (res && res.code >= 200 && res.code < 300 && res.data) {
+          self.statusBadge = 'ONLINE'
+          let txt = String(res.data).trim()
+          if (txt.length > 420) {
+            txt = txt.slice(0, 417) + '...'
+          }
+          self.answerText = txt
+        } else {
+          self.statusBadge = 'HTTP ' + (res ? res.code : '?')
+          self.answerText = 'Server merespon kode ' + (res ? res.code : 'unknown') + '. Coba tekan lagi.'
+        }
+      },
+      fail: function(data, code) {
+        self.isLoading = false
+        self.statusBadge = 'OFFLINE'
+        self.answerText = 'Gagal menghubungi AI (kode: ' + code + ').\nDetail: ' + String(data || 'Jaringan tidak tersedia') + '\nCek koneksi internet HP.'
+      }
+    })
+  }
+}
+</script>
+
+<style>
+.root {
+  width: 466px;
+  height: 466px;
+  background-color: #000000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.view {
+  width: 466px;
+  height: 466px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 26px;
+}
+
+/* ===== CHAT HEADER ===== */
+.header {
+  width: 290px;
+  height: 44px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.brand-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.red-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background-color: #e61e26;
+  margin-right: 8px;
+}
+
+.brand-txt {
+  font-size: 22px;
+  font-weight: bold;
+  color: #f6f7fa;
+}
+
+.badge {
+  padding-left: 12px;
+  padding-right: 12px;
+  height: 30px;
+  border-radius: 15px;
+  background-color: #1c1f26;
+  justify-content: center;
+  align-items: center;
+}
+
+.badge-txt {
+  font-size: 16px;
+  color: #b8beca;
+  font-weight: bold;
+}
+
+/* ===== CHAT SCROLL BOX ===== */
+.chat-scroll {
+  width: 356px;
+  height: 220px;
+  background-color: #111318;
+  border-radius: 24px;
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  flex-direction: column;
+}
+
+.chat-inner {
+  width: 324px;
+  flex-direction: column;
+}
+
+.q-label {
+  font-size: 15px;
+  color: #e61e26;
+  font-weight: bold;
+}
+
+.q-text {
+  font-size: 19px;
+  color: #d6dae4;
+  margin-bottom: 10px;
+}
+
+.a-label {
+  font-size: 15px;
+  color: #7d8597;
+  font-weight: bold;
+}
+
+.a-text {
+  font-size: 21px;
+  color: #f6f7fa;
+  line-height: 28px;
+}
+
+/* ===== CHAT BUTTONS: KETIK | PROMPT ===== */
+.action-row {
+  width: 300px;
+  height: 58px;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.btn-primary {
+  width: 144px;
+  height: 56px;
+  border-radius: 28px;
+  background-color: #e61e26;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-primary-txt {
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.btn-blue {
+  width: 144px;
+  height: 56px;
+  border-radius: 28px;
+  background-color: #4c8df6;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-blue-txt {
+  font-size: 22px;
+  font-weight: bold;
+  color: #091324;
+}
+
+.btn-secondary {
+  width: 144px;
+  height: 56px;
+  border-radius: 28px;
+  background-color: #eceef2;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-secondary-txt {
+  font-size: 21px;
+  font-weight: bold;
+  color: #0b0c0f;
+}
+
+.sub-row {
+  width: 210px;
+  height: 44px;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.btn-mini {
+  width: 98px;
+  height: 40px;
+  border-radius: 20px;
+  background-color: #1c1f26;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-mini-txt {
+  font-size: 16px;
+  color: #c8cdd8;
+  font-weight: bold;
+}
+
+/* ===== FULL TEXT PREVIEW VIEW ===== */
+.preview-scroll {
+  width: 356px;
+  height: 220px;
+  background-color: #141923;
+  border-radius: 24px;
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  flex-direction: column;
+}
+
+.preview-inner {
+  width: 324px;
+  flex-direction: column;
+}
+
+.preview-txt {
+  font-size: 22px;
+  color: #eef2ff;
+  line-height: 30px;
+}
+
+/* ===== PROMPTS VIEW ===== */
+.header-compact {
+  width: 260px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.title-txt {
+  font-size: 22px;
+  font-weight: bold;
+  color: #f6f7fa;
+}
+
+.prompt-scroll {
+  width: 356px;
+  height: 298px;
+  flex-direction: column;
+}
+
+.prompt-list {
+  width: 356px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.prompt-card {
+  width: 344px;
+  height: 72px;
+  border-radius: 20px;
+  background-color: #161920;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 18px;
+  padding-right: 18px;
+  margin-bottom: 10px;
+}
+
+.prompt-title {
+  font-size: 21px;
+  font-weight: bold;
+  color: #f6f7fa;
+  lines: 1;
+}
+
+.prompt-sub {
+  font-size: 16px;
+  color: #8a91a0;
+  lines: 1;
+  margin-top: 2px;
+}
+
+.bottom-bar-single {
+  width: 200px;
+  height: 54px;
+  margin-top: 10px;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-back {
+  width: 170px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #262a34;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-back-txt {
+  font-size: 20px;
+  font-weight: bold;
+  color: #f6f7fa;
+}
+
+/* ==================== WEAR OS GBOARD (WIDE 2-LINE INPUT + SAFE INSET) ==================== */
+.kb-view {
+  width: 466px;
+  height: 466px;
+  background-color: #000000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 24px;
+}
+
+/* Row 0 (y=24..60, w=194): X(44) + Count/Preview(86) + Blue OK(54) */
+.wos-top-ctrl {
+  width: 194px;
+  height: 36px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.wos-close {
+  width: 42px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: #20242c;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-close-txt {
+  font-size: 24px;
+  color: #c8ceda;
+  font-weight: bold;
+}
+
+.wos-count-pill {
+  width: 88px;
+  height: 34px;
+  border-radius: 17px;
+  background-color: #161b24;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-count-txt {
+  font-size: 14px;
+  color: #9bb5e8;
+  font-weight: bold;
+}
+
+.wos-send-top {
+  width: 54px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: #4c8df6;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-send-txt {
+  font-size: 17px;
+  color: #091324;
+  font-weight: bold;
+}
+
+/* Row 1: WIDE 2-LINE INPUT BOX (y=66..126, w=304px! Tap to read/edit full text) */
+.wos-input-box {
+  width: 304px;
+  height: 60px;
+  border-radius: 18px;
+  background-color: #181c25;
+  padding-left: 14px;
+  padding-right: 14px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  justify-content: center;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+
+.wos-input-txt {
+  width: 276px;
+  font-size: 19px;
+  color: #eef2ff;
+  line-height: 24px;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+
+/* Row 2: 3 Wide Predictive Chips (y=132..166, w=344) */
+.wos-chips {
+  width: 344px;
+  height: 34px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.wos-chip {
+  width: 110px;
+  height: 34px;
+  border-radius: 17px;
+  background-color: #181f2b;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-chip-txt {
+  font-size: 16px;
+  color: #a8c7fa;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+/* Main 10-9-8 Wear OS Gboard Grid — STRICT >= 53px left/right safe inset! */
+.wos-keys {
+  flex-direction: column;
+  align-items: center;
+}
+
+.wos-row {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+/* Row 1: 10 x 35px + 9 x 1px = 359px -> x = 53.5..412.5px */
+.wos-r1 {
+  width: 359px;
+  height: 56px;
+}
+
+/* Row 2: 9 x 38px + 8 x 2px = 358px -> x = 54..412px */
+.wos-r2 {
+  width: 358px;
+  height: 56px;
+}
+
+/* Row 3: 7 x 38px + 50px DEL + 7 x 2px = 330px -> x = 68..398px */
+.wos-r3 {
+  width: 330px;
+  height: 56px;
+}
+
+.wkey {
+  width: 35px;
+  height: 56px;
+  border-radius: 9px;
+  background-color: #2c3038;
+  justify-content: center;
+  align-items: center;
+}
+
+.wkey2 {
+  width: 38px;
+  height: 56px;
+  border-radius: 9px;
+  background-color: #2c3038;
+  justify-content: center;
+  align-items: center;
+}
+
+.wkey3 {
+  width: 38px;
+  height: 56px;
+  border-radius: 9px;
+  background-color: #2c3038;
+  justify-content: center;
+  align-items: center;
+}
+
+.wtxt {
+  font-size: 24px;
+  color: #f5f7fc;
+  font-weight: bold;
+}
+
+.wdel {
+  width: 50px;
+  height: 56px;
+  border-radius: 12px;
+  background-color: #20252e;
+  justify-content: center;
+  align-items: center;
+}
+
+.wfn-txt {
+  font-size: 15px;
+  color: #d2dae8;
+  font-weight: bold;
+}
+
+/* Row 4 (y=354..404, w=290): ?123(66) + BIG SPACE(146) + Aa(66) */
+.wos-bottom-row {
+  width: 290px;
+  height: 50px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+
+.wos-sym-btn {
+  width: 66px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #20252e;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-sym-txt {
+  font-size: 17px;
+  color: #d8e0ee;
+  font-weight: bold;
+}
+
+.wos-space {
+  width: 146px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #323741;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-space-txt {
+  font-size: 17px;
+  color: #b0b8c8;
+}
+
+.wos-shift-off {
+  width: 66px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #20252e;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-shift-on {
+  width: 66px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #2c436b;
+  justify-content: center;
+  align-items: center;
+}
+
+.wos-shift-on-txt {
+  font-size: 17px;
+  color: #a8c7fa;
+  font-weight: bold;
+}
+</style>
