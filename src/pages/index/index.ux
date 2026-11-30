@@ -13,17 +13,8 @@
         </div>
       </div>
 
-      <!-- Scrollable Conversation Box (Touch & Crown!) -->
-      <scroll
-        id="chatScroll"
-        class="chat-scroll"
-        scroll-y="true"
-        bounces="true"
-        focusable="true"
-        autofocus="true"
-        onscroll="onAnyScroll"
-        onkey="onCrownKey"
-      >
+      <!-- Scrollable Conversation Box -->
+      <scroll class="chat-scroll" scroll-y="true" bounces="true">
         <div class="chat-inner">
           <text class="q-label" if="{{ lastQuestion }}">ANDA:</text>
           <text class="q-text" if="{{ lastQuestion }}">{{ lastQuestion }}</text>
@@ -59,16 +50,7 @@
         <text class="title-txt">PILIH PROMPT</text>
       </div>
 
-      <scroll
-        id="promptScroll"
-        class="prompt-scroll"
-        scroll-y="true"
-        bounces="true"
-        focusable="true"
-        autofocus="true"
-        onscroll="onAnyScroll"
-        onkey="onCrownKey"
-      >
+      <scroll class="prompt-scroll" scroll-y="true" bounces="true">
         <div class="prompt-list">
           <div class="prompt-card" for="{{ prompts }}" onclick="sendPreset($item.prompt, $item.title)">
             <text class="prompt-title">{{ $item.title }}</text>
@@ -90,16 +72,7 @@
         <text class="title-txt">CEK TEKS ({{ charCount }})</text>
       </div>
 
-      <scroll
-        id="previewScroll"
-        class="preview-scroll"
-        scroll-y="true"
-        bounces="true"
-        focusable="true"
-        autofocus="true"
-        onscroll="onAnyScroll"
-        onkey="onCrownKey"
-      >
+      <scroll class="preview-scroll" scroll-y="true" bounces="true">
         <div class="preview-inner">
           <text class="preview-txt">{{ inputText ? inputText : '(Belum ada teks)' }}</text>
         </div>
@@ -274,7 +247,6 @@ export default {
     lastQuestion: '',
     answerText: 'Tekan KETIK untuk menulis (kolom teks sekarang lebar 2 baris & bisa di-tap untuk baca penuh!), atau PROMPT untuk tanya cepat.',
     isLoading: false,
-    lastNativeScrollTs: 0,
     activeChips: ['Jelaskan', 'Buatkan', 'Apa itu'],
     prompts: [
       { title: 'Halo AI (Tes)', sub: 'Perkenalan singkat AI', prompt: 'Halo, perkenalkan dirimu secara singkat' },
@@ -288,62 +260,6 @@ export default {
     ]
   },
 
-  onReady() {
-    this.focusActiveScroll()
-  },
-
-  onShow() {
-    this.focusActiveScroll()
-  },
-
-  getActiveScrollId() {
-    if (this.mode === 'chat') return 'chatScroll'
-    if (this.mode === 'prompts') return 'promptScroll'
-    if (this.mode === 'preview') return 'previewScroll'
-    return ''
-  },
-
-  focusActiveScroll() {
-    const self = this
-    setTimeout(function() {
-      const id = self.getActiveScrollId()
-      if (!id) return
-      try {
-        const el = self.$element(id)
-        if (el && typeof el.focus === 'function') {
-          el.focus({ focus: true })
-        }
-      } catch (e) {}
-    }, 80)
-  },
-
-  onAnyScroll() {
-    this.lastNativeScrollTs = Date.now()
-  },
-
-  onCrownKey(evt) {
-    if (!evt) return
-    if (typeof evt.action === 'number' && evt.action === 1) return
-    if (Date.now() - this.lastNativeScrollTs < 120) return
-    const code = typeof evt.code !== 'undefined' ? evt.code : evt.keyCode
-    const dir = evt.direction || ''
-    let step = 0
-    if (code === 19 || code === 24 || code === 103 || code === 'up' || code === 'ArrowUp' || dir === 'up' || (typeof evt.delta === 'number' && evt.delta < 0)) {
-      step = -90
-    } else if (code === 20 || code === 25 || code === 108 || code === 'down' || code === 'ArrowDown' || dir === 'down' || (typeof evt.delta === 'number' && evt.delta > 0)) {
-      step = 90
-    }
-    if (!step) return
-    const id = this.getActiveScrollId()
-    if (!id) return
-    try {
-      const el = this.$element(id)
-      if (el && typeof el.scrollBy === 'function') {
-        el.scrollBy({ top: step, behavior: 'smooth' })
-      }
-    } catch (e) {}
-  },
-
   onBackPress() {
     if (this.mode === 'preview') {
       this.mode = 'keyboard'
@@ -351,7 +267,6 @@ export default {
     }
     if (this.mode !== 'chat') {
       this.mode = 'chat'
-      this.focusActiveScroll()
       return true
     }
     return false
@@ -418,7 +333,6 @@ export default {
   openPreview() {
     this.tapHaptic()
     this.mode = 'preview'
-    this.focusActiveScroll()
   },
 
   resumeKeyboard() {
@@ -448,13 +362,11 @@ export default {
   openPrompts() {
     this.tapHaptic()
     this.mode = 'prompts'
-    this.focusActiveScroll()
   },
 
   backToChat() {
     this.tapHaptic()
     this.mode = 'chat'
-    this.focusActiveScroll()
   },
 
   onClearChat() {
@@ -541,14 +453,12 @@ export default {
     this.inputText = ''
     this.refreshInputView()
     this.mode = 'chat'
-    this.focusActiveScroll()
     this.askAI(q)
   },
 
   sendPreset(prompt, title) {
     this.tapHaptic()
     this.mode = 'chat'
-    this.focusActiveScroll()
     this.askAI(prompt, title)
   },
 
